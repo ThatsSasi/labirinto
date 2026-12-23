@@ -1,0 +1,15 @@
+cat <<'EOF' > .gitignore
+# Binari e file oggetto
+bin/
+*.o
+*.out
+
+# File generati a runtime dal server
+*.log
+users.db
+
+# File temporanei ed editor
+.vscode/
+*.swp
+*~
+EOF
