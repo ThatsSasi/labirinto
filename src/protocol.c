@@ -53,12 +53,32 @@ ssize_t proto_recv_line(int fd, char *buf, size_t maxlen) {
             return (ssize_t)(i + 1);
         }
         if (i == maxlen - 1) {
+            if (ch == '\r') {
+                char next;
+                ssize_t dn;
+                do {
+                    dn = read(fd, &next, 1);
+                } while (dn < 0 && errno == EINTR);
+
+                if (dn < 0) return -1;
+                if (dn > 0 && next == '\n') {
+                    buf[i] = '\0';
+                    return (ssize_t)(i + 1);
+                }
+                if (dn == 0) {
+                    buf[0] = '\0';
+                    errno = EMSGSIZE;
+                    return -1;
+                }
+                /* next != '\n': era un vero overflow, prosegue nello svuotamento */
+            }
+
             /* Riga oltre il limite: svuota fino al prossimo '\n' per mantenere il framing */
             char drain;
             while (1) {
-                ssize_t dn = read(fd, &drain, 1);
-                if (dn < 0 && errno == EINTR) continue;
-                if (dn <= 0 || drain == '\n') break;
+                ssize_t rn = read(fd, &drain, 1);
+                if (rn < 0 && errno == EINTR) continue;
+                if (rn <= 0 || drain == '\n') break;
             }
             buf[0] = '\0';
             errno = EMSGSIZE;
