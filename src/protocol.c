@@ -35,7 +35,7 @@ ssize_t proto_recv_line(int fd, char *buf, size_t maxlen) {
     if (fd < 0 || !buf || maxlen < 2) return -1;
 
     size_t i = 0;
-    while (i < maxlen - 1) {
+    while (1) {
         char ch;
         ssize_t n = read(fd, &ch, 1);
         if (n < 0) {
@@ -52,17 +52,18 @@ ssize_t proto_recv_line(int fd, char *buf, size_t maxlen) {
             buf[i] = '\0';
             return (ssize_t)(i + 1);
         }
+        if (i == maxlen - 1) {
+            /* Riga oltre il limite: svuota fino al prossimo '\n' per mantenere il framing */
+            char drain;
+            while (1) {
+                ssize_t dn = read(fd, &drain, 1);
+                if (dn < 0 && errno == EINTR) continue;
+                if (dn <= 0 || drain == '\n') break;
+            }
+            buf[0] = '\0';
+            errno = EMSGSIZE;
+            return -1;
+        }
         buf[i++] = ch;
     }
-
-    /* Riga oltre il limite: svuota fino al prossimo '\n' per mantenere il framing */
-    char drain;
-    while (1) {
-        ssize_t n = read(fd, &drain, 1);
-        if (n < 0 && errno == EINTR) continue;
-        if (n <= 0 || drain == '\n') break;
-    }
-    buf[0] = '\0';
-    errno = EMSGSIZE;
-    return -1;
 }
